@@ -1,0 +1,6 @@
+{
+  "name": "DM Danger",
+  "description": "แอปประเมินความเสี่ยงภาวะแทรกซ้อนเบาหวานแบบไม่ใช้อินเทอร์เน็ต พร้อมวงล้อคัดกรอง 5 กลุ่มอาการและคำแนะนำการดูแล 3 ระยะ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

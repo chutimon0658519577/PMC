@@ -1,0 +1,1425 @@
+นี่คือโค้ดฉบับสมบูรณ์ทั้ง 3 ไฟล์ (`index.html`, `style.css`, `script.js`) สำหรับนำไปสร้างใน **Visual Studio Code** ได้ทันทีครับ
+
+### วิธีการนำไปใช้งานใน VS Code
+
+1. สร้างโฟลเดอร์ใหม่ชื่อ `dm-danger-wheel` แล้วเปิดโฟลเดอร์นี้ใน VS Code
+2. สร้างไฟล์ใหม่ 3 ไฟล์ในโฟลเดอร์เดียวกัน ได้แก่ `index.html`, `style.css` และ `script.js`
+3. คัดลอกโค้ดแต่ละส่วนไปวางให้ตรงกับชื่อไฟล์แล้วกดบันทึก (`Ctrl + S`)
+4. คลิกขวาที่ไฟล์ `index.html` แล้วเลือก **Open with Live Server** (หรือดับเบิลคลิกเปิดไฟล์ในเบราว์เซอร์)
+
+---
+
+### 1. ไฟล์ `index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DM Danger Score — ระบบประเมินความเสี่ยงภาวะแทรกซ้อนเบาหวาน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>DM Danger Score</h1>
+        <p class="subtitle">วงล้อคัดกรองและประเมินระดับความรุนแรงอาการเตือนผู้ป่วยเบาหวาน</p>
+      </div>
+      <div class="score-pill-group">
+        <div class="live-score-box" id="top-score-box">
+          <span>คะแนนรวมปัจจุบัน</span>
+          <strong id="top-score-value">0 คะแนน</strong>
+          <span class="level-badge" id="top-level-badge">Green</span>
+        </div>
+        <button type="button" class="btn-outline" id="reset-all-btn">เริ่มประเมินใหม่</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrapper">
+    <!-- STEP 1: หน้าแรก เลือกอาการเด่นของวันนี้ -->
+    <section id="step-1" class="card step-section active">
+      <div class="step-header">
+        <span class="step-tag">ขั้นตอนที่ 1 / 3</span>
+        <h2>วันนี้คุณมีอาการเด่นอะไรบ้าง?</h2>
+        <p>เลือกอาการที่สังเกตพบในวันนี้ (เลือกได้มากกว่า 1 ข้อ) เพื่อให้ระบบหมุนวงล้อคัดกรองกลุ่มโรคที่เกี่ยวข้อง</p>
+      </div>
+
+      <div id="initial-symptoms-grid" class="initial-grid"></div>
+
+      <div class="step-actions">
+        <button type="button" class="btn-secondary" id="no-symptom-btn">ไม่มีอาการผิดปกติเลย (0 คะแนน)</button>
+        <button type="button" class="btn-primary" id="spin-wheel-btn">ประเมินผลและหมุนวงล้อ →</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: หน้าวงล้อหมุนเลือกโรค + ประเมินอาการเพิ่มเติมในโรคนั้น -->
+    <section id="step-2" class="step-section">
+      <div class="step-2-layout">
+        <!-- ฝั่งซ้าย: วงล้อ 5 ช่อง -->
+        <div class="card wheel-card">
+          <div class="step-header compact">
+            <span class="step-tag">ขั้นตอนที่ 2 / 3</span>
+            <h2>วงล้อกลุ่มอาการแทรกซ้อน</h2>
+            <p id="wheel-instruction">กำลังหมุนวิเคราะห์กลุ่มอาการที่เข้าข่าย...</p>
+          </div>
+
+          <div class="wheel-stage">
+            <div class="wheel-pointer" title="ตำแหน่งชี้กลุ่มโรค">▼</div>
+            <div class="wheel-rotator" id="wheel-rotator">
+              <svg id="dm-wheel-svg" viewBox="0 0 420 420" aria-label="วงล้อ DM Danger Score 5 หมวด"></svg>
+            </div>
+            <div class="wheel-center-hub" id="wheel-center-hub">
+              <small>คะแนนรวม</small>
+              <strong id="hub-score">0</strong>
+              <span id="hub-level">Green</span>
+            </div>
+          </div>
+
+          <div class="wheel-legend">
+            <span class="legend-item"><i class="dot matched"></i> กลุ่มโรคที่เข้าข่าย (คลิกเลือกเพื่อประเมินเพิ่ม)</span>
+            <span class="legend-item"><i class="dot dimmed"></i> กลุ่มโรคอื่น ๆ (คลิกดูเพิ่มได้)</span>
+          </div>
+
+          <div id="cross-check-banner" class="cross-banner hidden"></div>
+        </div>
+
+        <!-- ฝั่งขวา: รายการประเมินอาการอื่น ๆ ในโรคที่คลิกเลือก -->
+        <div class="card checklist-card">
+          <div id="checklist-placeholder" class="placeholder-box">
+            <h3>คลิกเลือกช่องกลุ่มโรคบนวงล้อ</h3>
+            <p>ช่องที่สว่างเด่นคือกลุ่มโรคที่ตรงกับอาการเริ่มต้นของคุณ กดที่ช่องบนวงล้อเพื่อตรวจเช็กอาการอื่น ๆ เพิ่มเติมในโรคนั้น</p>
+          </div>
+
+          <div id="checklist-content" class="hidden">
+            <div class="disease-banner" id="active-disease-banner">
+              <span class="group-number" id="active-group-badge">กรอบที่ 1</span>
+              <h3 id="active-disease-title">ชื่อกลุ่มโรค</h3>
+              <p id="active-disease-desc">คำอธิบาย</p>
+            </div>
+
+            <div class="checklist-group">
+              <h4>อาการทั่วไปในกลุ่มโรคนี้ (ข้อละ +1 คะแนน)</h4>
+              <div id="basic-symptoms-list" class="check-list"></div>
+            </div>
+
+            <div class="checklist-group critical-zone">
+              <h4>อาการเตือนวิกฤต — Critical Alert (+2 / +3 คะแนน)</h4>
+              <div id="critical-symptoms-list" class="check-list"></div>
+            </div>
+
+            <div id="disease-note-box" class="note-box hidden"></div>
+
+            <div class="step-actions space-between">
+              <button type="button" class="btn-outline" id="back-to-step1-btn">← แก้ไขอาการเริ่มต้น</button>
+              <button type="button" class="btn-primary" id="go-summary-btn">สรุปคะแนนและดูคำแนะนำ →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: หน้าสรุปเกณฑ์คะแนนและการดูแล 3 ระยะ -->
+    <section id="step-3" class="card step-section">
+      <div class="step-header">
+        <span class="step-tag">ขั้นตอนที่ 3 / 3</span>
+        <h2>ผลการประเมินและแนวทางการดูแล</h2>
+      </div>
+
+      <div id="final-severity-card" class="severity-hero">
+        <div class="severity-score-circle">
+          <span id="final-score-num">0</span>
+          <small>คะแนน</small>
+        </div>
+        <div class="severity-details">
+          <span class="severity-pill" id="final-level-pill">Green</span>
+          <h3 id="final-level-headline">ระดับความรุนแรง</h3>
+          <p id="final-level-action">การดำเนินการ</p>
+        </div>
+      </div>
+
+      <div class="severity-scale-bar">
+        <div class="scale-item green" data-level="Green"><strong>0 คะแนน</strong><span>Green</span></div>
+        <div class="scale-item yellow" data-level="Yellow"><strong>1–2 คะแนน</strong><span>Yellow</span></div>
+        <div class="scale-item orange" data-level="Orange"><strong>3–4 คะแนน</strong><span>Orange</span></div>
+        <div class="scale-item red" data-level="Red"><strong>≥ 5 คะแนน</strong><span>Red</span></div>
+      </div>
+
+      <div class="advice-grid">
+        <article class="advice-card">
+          <h4>1. การตัดสินใจพบแพทย์</h4>
+          <p id="advice-doctor"></p>
+        </article>
+        <article class="advice-card">
+          <h4>2. การดูแลเบื้องต้นเฉพาะหน้า</h4>
+          <p id="advice-immediate"></p>
+        </article>
+        <article class="advice-card">
+          <h4>3. คำแนะนำการดูแลระยะยาว</h4>
+          <p id="advice-longterm"></p>
+        </article>
+      </div>
+
+      <div class="summary-breakdown">
+        <h4>สรุปรายการอาการที่ตรวจพบทั้งหมด</h4>
+        <ul id="selected-summary-list"></ul>
+      </div>
+
+      <div class="step-actions space-between">
+        <button type="button" class="btn-outline" id="back-to-wheel-btn">← กลับไปประเมินอาการเพิ่มเติม</button>
+        <button type="button" class="btn-primary" id="restart-btn">เริ่มประเมินเคสใหม่</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+```
+
+---
+
+### 2. ไฟล์ `style.css`
+
+```css
+:root {
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --text: #1e293b;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+
+  --green: #16a34a;
+  --green-bg: #dcfce7;
+  --yellow: #ca8a04;
+  --yellow-bg: #fef9c3;
+  --orange: #ea580c;
+  --orange-bg: #ffedd5;
+  --red: #dc2626;
+  --red-bg: #fee2e2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Prompt", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--primary);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.score-pill-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.live-score-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.level-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.main-wrapper {
+  max-width: 1200px;
+  margin: 24px auto 48px;
+  padding: 0 20px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+}
+
+.step-section {
+  display: none;
+}
+
+.step-section.active {
+  display: block;
+}
+
+.step-header h2 {
+  margin: 6px 0 4px;
+  font-size: 1.3rem;
+}
+
+.step-header p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.step-tag {
+  display: inline-block;
+  background: #ccfbf1;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* STEP 1: Initial symptoms */
+.initial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.init-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: #fff;
+}
+
+.init-card:hover {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+}
+
+.init-card.selected {
+  border-color: var(--primary);
+  background: #f0fdfa;
+}
+
+.init-card input {
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.init-card strong {
+  display: block;
+  font-size: 0.96rem;
+}
+
+.init-card small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* Buttons */
+.step-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.step-actions.space-between {
+  justify-content: space-between;
+}
+
+button {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: #e2e8f0;
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  background: #cbd5e1;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.btn-outline:hover {
+  background: #f8fafc;
+}
+
+/* STEP 2: Wheel + Checklist */
+.step-2-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 920px) {
+  .step-2-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wheel-stage {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  aspect-ratio: 1 / 1;
+  margin: 12px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 26px;
+  color: #0f172a;
+  z-index: 10;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.wheel-rotator {
+  width: 100%;
+  height: 100%;
+  transition: transform 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#dm-wheel-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wheel-slice {
+  cursor: pointer;
+  transition: opacity 0.35s ease, transform 0.25s ease, filter 0.35s ease;
+  transform-origin: 210px 210px;
+}
+
+.wheel-slice.dimmed {
+  opacity: 0.32;
+  filter: grayscale(65%);
+}
+
+.wheel-slice.matched {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(15, 118, 110, 0.35));
+}
+
+.wheel-slice.active-selected path {
+  stroke: #0f172a;
+  stroke-width: 4px;
+}
+
+.wheel-center-hub {
+  position: absolute;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 4px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+.wheel-center-hub small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.wheel-center-hub strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.wheel-center-hub span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.wheel-legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot.matched {
+  background: #0d9488;
+}
+
+.dot.dimmed {
+  background: #cbd5e1;
+}
+
+.cross-banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.86rem;
+}
+
+.placeholder-box {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--muted);
+}
+
+.disease-banner {
+  padding: 14px 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  background: #f1f5f9;
+  border-left: 6px solid var(--primary);
+}
+
+.group-number {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.disease-banner h3 {
+  margin: 4px 0;
+  font-size: 1.12rem;
+}
+
+.disease-banner p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.checklist-group {
+  margin-bottom: 16px;
+}
+
+.checklist-group h4 {
+  margin: 0 0 10px;
+  font-size: 0.96rem;
+}
+
+.critical-zone {
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  padding: 14px;
+  border-radius: 12px;
+}
+
+.critical-zone h4 {
+  color: #be123c;
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.check-row:hover {
+  border-color: #94a3b8;
+}
+
+.check-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.check-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.score-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  white-space: nowrap;
+}
+
+.score-tag.crit {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.note-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 0.85rem;
+}
+
+/* STEP 3: Final Summary */
+.severity-hero {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+  background: var(--green-bg);
+  border: 1px solid #86efac;
+}
+
+.severity-score-circle {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.severity-score-circle span {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.severity-pill {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  background: #fff;
+}
+
+.severity-details h3 {
+  margin: 6px 0 4px;
+}
+
+.severity-details p {
+  margin: 0;
+}
+
+.severity-scale-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.scale-item {
+  padding: 10px;
+  border-radius: 10px;
+  text-align: center;
+  opacity: 0.45;
+  border: 2px solid transparent;
+}
+
+.scale-item.current {
+  opacity: 1;
+  border-color: #0f172a;
+  transform: translateY(-2px);
+}
+
+.scale-item strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.scale-item.green { background: var(--green-bg); color: var(--green); }
+.scale-item.yellow { background: var(--yellow-bg); color: var(--yellow); }
+.scale-item.orange { background: var(--orange-bg); color: var(--orange); }
+.scale-item.red { background: var(--red-bg); color: var(--red); }
+
+.advice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 820px) {
+  .advice-grid {
+    grid-template-columns: 1fr;
+  }
+  .severity-scale-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.advice-card {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.advice-card h4 {
+  margin: 0 0 8px;
+  color: var(--primary);
+}
+
+.advice-card p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.summary-breakdown {
+  background: #f8fafc;
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+}
+
+.summary-breakdown h4 {
+  margin: 0 0 8px;
+}
+
+.summary-breakdown ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}
+
+.hidden {
+  display: none !important;
+}
+
+```
+
+---
+
+### 3. ไฟล์ `script.js`
+
+```javascript
+// 1. ฐานข้อมูล 5 กลุ่มโรคตามเกณฑ์ DM Danger Score
+const DISEASE_GROUPS = [
+  {
+    id: 1,
+    shortName: "1. หลอดเลือด/ประสาท",
+    title: "กลุ่มที่ 1: ภาวะแทรกซ้อนหลอดเลือดสมองและระบบประสาท (Stroke / Neuropathy)",
+    desc: "อาการทางระบบประสาทส่วนกลางและส่วนปลายที่ต้องเฝ้าระวังภาวะหลอดเลือดสมองตีบหรือแตก",
+    color: "#38bdf8",
+    basic: [
+      { id: "g1_b1", text: "ปวดศีรษะ", score: 1 },
+      { id: "g1_b2", text: "ตามัว / ตาพร่ามัว", score: 1, crossTag: "blur_vision" },
+      { id: "g1_b3", text: "หูอื้อ / เวียนศีรษะ", score: 1 },
+      { id: "g1_b4", text: "ชาตามปลายมือหรือปลายเท้า", score: 1, crossTag: "numbness" },
+      { id: "g1_b5", text: "เดินเซ ทรงตัวลำบาก", score: 1 }
+    ],
+    critical: [
+      { id: "g1_c1", text: "ปากเบี้ยว แขนขาอ่อนแรงครึ่งซีก พูดไม่ชัดเฉียบพลัน (FAST)", score: 3 },
+      { id: "g1_c2", text: "ซึมลง หมดสติ หรือชัก", score: 3 }
+    ],
+    note: "Stroke เป็นภาวะฉุกเฉินที่มีการใช้คะแนนรวมเพื่อแยกการส่งต่อทันที หากพบอาการ FAST ต้องรีบนำส่งโรงพยาบาลโดยเร็วที่สุด",
+    immediateCare: "ให้นอนพักในท่าที่ปลอดภัย ตะแคงหน้าหากมีอาการคลื่นไส้อาเจียน งดน้ำและอาหารทางปากเพื่อป้องกันการสำลัก และจดบันทึกเวลาที่เริ่มมีอาการ",
+    longTermCare: "ควบคุมระดับความดันโลหิต ไขมันในเลือด และระดับน้ำตาลสะสม (HbA1c) ให้อยู่ในเกณฑ์เป้าหมาย รับประทานยาอย่างสม่ำเสมอและงดสูบบุหรี่"
+  },
+  {
+    id: 2,
+    shortName: "2. น้ำตาลในเลือดสูง",
+    title: "กลุ่มที่ 2: ภาวะน้ำตาลในเลือดสูงรุนแรง (Hyperglycemia / DKA / HHS)",
+    desc: "เกิดจากระดับน้ำตาลในเลือดสูงมากและร่างกายขาดอินซูลิน จนเกิดภาวะเลือดเป็นกรดหรือเลือดข้นรุนแรง",
+    color: "#818cf8",
+    basic: [
+      { id: "g2_b1", text: "กระหายน้ำมากผิดปกติ", score: 1 },
+      { id: "g2_b2", text: "ปัสสาวะบ่อย", score: 1 },
+      { id: "g2_b3", text: "อ่อนเพลียเหนื่อยง่ายผิดปกติ", score: 1 },
+      { id: "g2_b4", text: "ตาพร่ามัว", score: 1, crossTag: "blur_vision" },
+      { id: "g2_b5", text: "คลื่นไส้ / ปวดท้อง", score: 1 }
+    ],
+    critical: [
+      { id: "g2_c1", text: "อาเจียนต่อเนื่อง", score: 2 },
+      { id: "g2_c2", text: "หายใจเร็วและลึกผิดปกติ (หอบลึก)", score: 3 },
+      { id: "g2_c3", text: "ซึม สับสน หรือปลุกตื่นยาก", score: 3 }
+    ],
+    note: "อาการพิเศษเหล่านี้บ่งชี้ถึงภาวะรุนแรงและอาจอันตรายถึงชีวิต เพราะอาจสัมพันธ์กับภาวะ DKA (Diabetic Ketoacidosis) หรือ HHS (Hyperosmolar Hyperglycemic State)",
+    immediateCare: "หากยังรู้สึกตัวดีและไม่อาเจียน ให้จิบน้ำเปล่าสะอาดบ่อย ๆ เพื่อชดเชยภาวะขาดน้ำ ตรวจระดับน้ำตาลปลายนิ้ว (DTX) และงดออกกำลังกายหนัก",
+    longTermCare: "ห้ามหยุดฉีดอินซูลินหรือหยุดยาลดน้ำตาลเองแม้ในวันที่ป่วยหรือรับประทานอาหารได้น้อย ควรปรึกษาแพทย์เพื่อปรับขนาดยาตามความเหมาะสม"
+  },
+  {
+    id: 3,
+    shortName: "3. น้ำตาลในเลือดต่ำ",
+    title: "กลุ่มที่ 3: ภาวะน้ำตาลในเลือดต่ำ (Hypoglycemia)",
+    desc: "ระดับน้ำตาลในเลือดลดต่ำกว่าเกณฑ์ปกติ ทำให้สมองและร่างกายขาดพลังงานเฉียบพลัน",
+    color: "#fb923c",
+    basic: [
+      { id: "g3_b1", text: "มือสั่น", score: 1 },
+      { id: "g3_b2", text: "เหงื่อออกมากผิดปกติทั้งที่ไม่ได้ออกกำลังกาย", score: 1 },
+      { id: "g3_b3", text: "ใจสั่น", score: 1 },
+      { id: "g3_b4", text: "หิวมากผิดปกติ", score: 1 },
+      { id: "g3_b5", text: "เวียนศีรษะหรือมึนงง", score: 1 }
+    ],
+    critical: [
+      { id: "g3_c1", text: "สับสนหรือพฤติกรรมเปลี่ยนแปลง", score: 2 },
+      { id: "g3_c2", text: "ชัก", score: 3 },
+      { id: "g3_c3", text: "หมดสติ", score: 3 }
+    ],
+    note: "ข้อควรระวัง: หากผู้ป่วยหมดสติหรือกลืนไม่ปลอดภัย ห้ามป้อนน้ำ อาหาร หรือน้ำหวานทางปากเด็ดขาด เพื่อป้องกันการสำลักเข้าหลอดลม",
+    immediateCare: "หากรู้สึกตัวดี ให้ใช้หลักกฎ 15-15: ดื่มน้ำหวาน 1/2 แก้ว หรืออมลูกอม 3–4 เม็ด รอ 15 นาทีแล้วประเมินอาการซ้ำ หากดีขึ้นให้รับประทานอาหารมื้อหลักหรืออาหารว่างต่อ",
+    longTermCare: "รับประทานอาหารให้ตรงเวลาตามมื้อยา พกพาของหวานหรือลูกอมติดตัวเสมอ และเรียนรู้วิธีสังเกตอาการเตือนเบื้องต้นก่อนที่น้ำตาลจะต่ำรุนแรง"
+  },
+  {
+    id: 4,
+    shortName: "4. เบาหวานขึ้นตา",
+    title: "กลุ่มที่ 4: ภาวะเบาหวานขึ้นจอประสาทตา (Diabetic Retinopathy)",
+    desc: "ความผิดปกติของหลอดเลือดขนาดเล็กที่จอประสาทตาซึ่งอาจนำไปสู่การสูญเสียการมองเห็น",
+    color: "#facc15",
+    basic: [
+      { id: "g4_b1", text: "มองภาพไม่ชัด / ตาพร่ามัว", score: 1, crossTag: "blur_vision" },
+      { id: "g4_b2", text: "เห็นจุดดำหรือหยากไย่ลอยในสายตา", score: 1 },
+      { id: "g4_b3", text: "เห็นภาพบิดเบี้ยวหรือเส้นตรงดูคดงอ", score: 1 },
+      { id: "g4_b4", text: "มองเห็นภาพมืดมัวลง", score: 1 },
+      { id: "g4_b5", text: "มองเห็นสีผิดเพี้ยนหรือความคมชัดลดลง", score: 1 }
+    ],
+    critical: [
+      { id: "g4_c1", text: "สูญเสียการมองเห็นเฉียบพลัน", score: 3 },
+      { id: "g4_c2", text: "มีเงาดำคล้ายม่านบังสายตาฉับพลัน", score: 3 }
+    ],
+    note: "ควรตรวจตาอย่างละเอียดโดยจักษุแพทย์อย่างน้อยปีละ 1 ครั้ง แม้จะยังไม่มีอาการผิดปกติ เพื่อตรวจหาความผิดปกติของจอประสาทตาแต่เนิ่น ๆ",
+    immediateCare: "หลีกเลี่ยงการขับขี่ยานพาหนะหรือทำงานกับเครื่องจักรที่มีความเสี่ยง พักสายตาและรีบนัดหมายพบจักษุแพทย์เพื่อขยายม่านตาตรวจจอประสาทตา",
+    longTermCare: "เข้ารับการตรวจคัดกรองจอประสาทตาประจำปีอย่างต่อเนื่อง ควบคุมระดับน้ำตาลสะสม (HbA1c) และความดันโลหิตให้คงที่เพื่อชะลอความเสื่อมของหลอดเลือดตา"
+  },
+  {
+    id: 5,
+    shortName: "5. แผลที่เท้าเบาหวาน",
+    title: "กลุ่มที่ 5: ภาวะแผลที่เท้าและปลายประสาทเสื่อม (Diabetic Foot / Neuropathy)",
+    desc: "ภาวะปลายประสาทเสื่อมและการไหลเวียนเลือดที่เท้าลดลง ทำให้เกิดแผลและติดเชื้อได้ง่าย",
+    color: "#f472b6",
+    basic: [
+      { id: "g5_b1", text: "มีแผลที่เท้าหรือปลายนิ้วเท้า", score: 1 },
+      { id: "g5_b2", text: "ผิวหนังแตกแห้งบริเวณส้นเท้าหรือฝ่าเท้า", score: 1 },
+      { id: "g5_b3", text: "มีน้ำ หนอง หรือสารคัดหลั่งออกจากแผล", score: 1 },
+      { id: "g5_b4", text: "เท้าชา หรือรู้สึกสัมผัสลดลง", score: 1, crossTag: "numbness" },
+      { id: "g5_b5", text: "เท้าเริ่มเปลี่ยนสีหรือมีสีม่วงคล้ำ/แดง", score: 1 }
+    ],
+    critical: [
+      { id: "g5_c1", text: "มีแผลหรือรอยแผลที่มีลักษณะติดเชื้อ (ปวด บวม แดง ร้อน)", score: 2 },
+      { id: "g5_c2", text: "เท้าบวม แดง ร้อน โดยเฉพาะเมื่อเกิดขึ้นใหม่", score: 2 },
+      { id: "g5_c3", text: "เท้าดำ สีคล้ำ หรือเย็นผิดปกติ", score: 3 }
+    ],
+    note: "เท้าชาร่วมกับมีแผลหรือเลือดไหลเวียนไม่ดี ต้องได้รับการประเมินและดูแลแผลอย่างเร่งด่วนเพื่อป้องกันการลุกลาม",
+    immediateCare: "ล้างทำความสะอาดเท้าด้วยน้ำสะอาดและสบู่อ่อน ๆ ซับให้แห้ง ปิดแผลด้วยผ้าก๊อซสะอาด ห้ามแช่เท้าในน้ำร้อน ห้ามใช้ยาหม่องหรือสมุนไพรพอกแผลเอง",
+    longTermCare: "ตรวจดูฝ่าเท้าและซอกนิ้วเท้าทุกวัน สวมรองเท้าหุ้มส้นที่พอดีเท้าทั้งในและนอกบ้าน หลีกเลี่ยงการเดินเท้าเปล่า และตัดเล็บเท้าเป็นแนวตรงอย่างระมัดระวัง"
+  }
+];
+
+// 2. รายการอาการเริ่มต้นในหน้าแรก (เชื่อมโยงไปยังกลุ่มโรคบนวงล้อ)
+const INITIAL_SYMPTOMS = [
+  {
+    id: "init_thirst",
+    label: "กระหายน้ำมาก / ปัสสาวะบ่อย / อ่อนเพลีย",
+    hint: "เชื่อมโยงกลุ่มภาวะน้ำตาลในเลือดสูง (กรอบที่ 2)",
+    targetGroups: [2],
+    autoCheckIds: ["g2_b1", "g2_b2"]
+  },
+  {
+    id: "init_hypo",
+    label: "มือสั่น / ใจสั่น / เหงื่อแตก / หิวจัด",
+    hint: "เชื่อมโยงกลุ่มภาวะน้ำตาลในเลือดต่ำ (กรอบที่ 3)",
+    targetGroups: [3],
+    autoCheckIds: ["g3_b1", "g3_b3"]
+  },
+  {
+    id: "init_vision",
+    label: "ตามัว / ตาพร่ามัว / เห็นจุดดำลอย",
+    hint: "อาการร่วมที่ต้องตรวจดูกรอบที่ 1, 2 และ 4",
+    targetGroups: [4, 1, 2],
+    autoCheckIds: ["g4_b1", "g1_b2", "g2_b4"]
+  },
+  {
+    id: "init_numb",
+    label: "เท้าชา / ปลายมือปลายเท้าชา",
+    hint: "อาการร่วมที่ต้องตรวจดูกรอบที่ 1 และ 5",
+    targetGroups: [5, 1],
+    autoCheckIds: ["g5_b4", "g1_b4"]
+  },
+  {
+    id: "init_foot",
+    label: "มีแผลที่เท้า / เท้าบวมแดง / ผิวเท้าแตก",
+    hint: "เชื่อมโยงกลุ่มภาวะแผลที่เท้าเบาหวาน (กรอบที่ 5)",
+    targetGroups: [5],
+    autoCheckIds: ["g5_b1"]
+  },
+  {
+    id: "init_neuro",
+    label: "ปวดศีรษะ / เวียนศีรษะ / ปากเบี้ยวหรืออ่อนแรง",
+    hint: "เชื่อมโยงกลุ่มหลอดเลือดสมองและระบบประสาท (กรอบที่ 1)",
+    targetGroups: [1],
+    autoCheckIds: ["g1_b1"]
+  }
+];
+
+// สถานะแอปพลิเคชัน
+const state = {
+  selectedInitialIds: new Set(),
+  checkedSymptomIds: new Set(),
+  matchedGroupIds: new Set(),
+  activeGroupId: null,
+  currentRotation: 0
+};
+
+// Elements
+const step1El = document.getElementById("step-1");
+const step2El = document.getElementById("step-2");
+const step3El = document.getElementById("step-3");
+const initialGridEl = document.getElementById("initial-symptoms-grid");
+const wheelSvgEl = document.getElementById("dm-wheel-svg");
+const wheelRotatorEl = document.getElementById("wheel-rotator");
+const wheelInstructionEl = document.getElementById("wheel-instruction");
+const crossBannerEl = document.getElementById("cross-check-banner");
+
+// เริ่มต้นสร้างหน้าแรกและวาดวงล้อ SVG
+function initApp() {
+  renderInitialSymptoms();
+  renderWheelSVG();
+  bindEvents();
+  updateLiveScoreUI();
+}
+
+function renderInitialSymptoms() {
+  initialGridEl.innerHTML = "";
+  INITIAL_SYMPTOMS.forEach((item) => {
+    const label = document.createElement("label");
+    label.className = "init-card";
+    label.innerHTML = `
+      <input type="checkbox" value="${item.id}" />
+      <div>
+        <strong>${item.label}</strong>
+        <small>${item.hint}</small>
+      </div>
+    `;
+    const checkbox = label.querySelector("input");
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        state.selectedInitialIds.add(item.id);
+        label.classList.add("selected");
+      } else {
+        state.selectedInitialIds.delete(item.id);
+        label.classList.remove("selected");
+      }
+    });
+    initialGridEl.appendChild(label);
+  });
+}
+
+// วาดวงล้อ SVG 5 ช่องเท่ากัน (ช่องละ 72 องศา)
+function renderWheelSVG() {
+  const cx = 210;
+  const cy = 210;
+  const rOuter = 195;
+  const rInner = 68;
+  const sliceAngle = 360 / DISEASE_GROUPS.length; // 72 องศา
+
+  wheelSvgEl.innerHTML = "";
+
+  DISEASE_GROUPS.forEach((group, index) => {
+    // เริ่มที่ -90 องศา (ด้านบนสุด)
+    const startDeg = -90 + index * sliceAngle;
+    const endDeg = startDeg + sliceAngle;
+    const midDeg = startDeg + sliceAngle / 2;
+
+    const pathD = describeDonutSlice(cx, cy, rInner, rOuter, startDeg, endDeg);
+    const labelPos = polarToCartesian(cx, cy, (rInner + rOuter) / 2 + 6, midDeg);
+
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "wheel-slice");
+    g.setAttribute("data-group-id", group.id);
+
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", pathD);
+    path.setAttribute("fill", group.color);
+    path.setAttribute("stroke", "#ffffff");
+    path.setAttribute("stroke-width", "3");
+
+    const textNum = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    textNum.setAttribute("x", labelPos.x);
+    textNum.setAttribute("y", labelPos.y - 8);
+    textNum.setAttribute("text-anchor", "middle");
+    textNum.setAttribute("fill", "#0f172a");
+    textNum.setAttribute("font-size", "18");
+    textNum.setAttribute("font-weight", "700");
+    textNum.textContent = `กรอบ ${group.id}`;
+
+    const textName = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    textName.setAttribute("x", labelPos.x);
+    textName.setAttribute("y", labelPos.y + 13);
+    textName.setAttribute("text-anchor", "middle");
+    textName.setAttribute("fill", "#0f172a");
+    textName.setAttribute("font-size", "11.5");
+    textName.setAttribute("font-weight", "600");
+    textName.textContent = group.shortName.replace(/^\d+\.\s*/, "");
+
+    g.appendChild(path);
+    g.appendChild(textNum);
+    g.appendChild(textName);
+
+    g.addEventListener("click", () => {
+      selectDiseaseGroup(group.id);
+    });
+
+    wheelSvgEl.appendChild(g);
+  });
+}
+
+function polarToCartesian(cx, cy, radius, angleInDegrees) {
+  const rad = (angleInDegrees * Math.PI) / 180.0;
+  return {
+    x: cx + radius * Math.cos(rad),
+    y: cy + radius * Math.sin(rad)
+  };
+}
+
+function describeDonutSlice(cx, cy, innerR, outerR, startAngle, endAngle) {
+  const startOuter = polarToCartesian(cx, cy, outerR, endAngle);
+  const endOuter = polarToCartesian(cx, cy, outerR, startAngle);
+  const startInner = polarToCartesian(cx, cy, innerR, endAngle);
+  const endInner = polarToCartesian(cx, cy, innerR, startAngle);
+  const largeArc = endAngle - startAngle <= 180 ? "0" : "1";
+
+  return [
+    "M", startOuter.x, startOuter.y,
+    "A", outerR, outerR, 0, largeArc, 0, endOuter.x, endOuter.y,
+    "L", endInner.x, endInner.y,
+    "A", innerR, innerR, 0, largeArc, 1, startInner.x, startInner.y,
+    "Z"
+  ].join(" ");
+}
+
+// ประเมินผลเบื้องต้นและหมุนวงล้อ
+function evaluateAndSpinWheel() {
+  state.matchedGroupIds.clear();
+  state.checkedSymptomIds.clear();
+
+  let primaryGroupId = 1;
+
+  if (state.selectedInitialIds.size > 0) {
+    let firstAssigned = false;
+    state.selectedInitialIds.forEach((initId) => {
+      const found = INITIAL_SYMPTOMS.find((s) => s.id === initId);
+      if (found) {
+        found.targetGroups.forEach((gid) => state.matchedGroupIds.add(gid));
+        found.autoCheckIds.forEach((cid) => state.checkedSymptomIds.add(cid));
+        if (!firstAssigned) {
+          primaryGroupId = found.targetGroups[0];
+          firstAssigned = true;
+        }
+      }
+    });
+  }
+
+  switchStep(2);
+  updateLiveScoreUI();
+
+  // คำนวณองศาหมุนวงล้อให้ช่องเป้าหมายหมุนมาอยู่ด้านบนสุด (ใต้ลูกศรชี้)
+  const sliceIndex = DISEASE_GROUPS.findIndex((g) => g.id === primaryGroupId);
+  const sliceCenterOffset = sliceIndex * 72 + 36;
+  const targetAngle = 360 * 3 + (360 - sliceCenterOffset);
+  state.currentRotation = targetAngle;
+
+  wheelInstructionEl.textContent = "กำลังหมุนวงล้อวิเคราะห์กลุ่มโรคที่เกี่ยวข้อง...";
+  wheelRotatorEl.style.transform = `rotate(${state.currentRotation}deg)`;
+
+  // อัปเดตสีช่องวงล้อที่เข้าข่าย vs ช่องอื่น
+  document.querySelectorAll(".wheel-slice").forEach((sliceEl) => {
+    const gid = Number(sliceEl.getAttribute("data-group-id"));
+    sliceEl.classList.remove("matched", "dimmed", "active-selected");
+    if (state.matchedGroupIds.size === 0) {
+      // กรณีไม่เลือกอาการเริ่มต้น เปิดให้ดูได้ทุกช่อง
+      sliceEl.classList.add("matched");
+    } else if (state.matchedGroupIds.has(gid)) {
+      sliceEl.classList.add("matched");
+    } else {
+      sliceEl.classList.add("dimmed");
+    }
+  });
+
+  // แจ้งเตือนอาการที่ต้องดูข้ามกรอบ (ตาพร่ามัว / อาการชา)
+  updateCrossCheckBanner();
+
+  setTimeout(() => {
+    if (state.matchedGroupIds.size > 0) {
+      const listText = Array.from(state.matchedGroupIds)
+        .sort()
+        .map((id) => `กรอบที่ ${id}`)
+        .join(", ");
+      wheelInstructionEl.textContent = `พบกลุ่มโรคที่เข้าข่าย: ${listText} — คลิกเลือกช่องสีเด่นบนวงล้อเพื่อประเมินอาการอื่น ๆ เพิ่มเติม`;
+      selectDiseaseGroup(primaryGroupId);
+    } else {
+      wheelInstructionEl.textContent = "ไม่พบอาการเริ่มต้น สามารถคลิกเลือกดูรายละเอียดแต่ละกรอบบนวงล้อหรือกดสรุปผลได้ทันที";
+      selectDiseaseGroup(1);
+    }
+  }, 2250);
+}
+
+function updateCrossCheckBanner() {
+  const notices = [];
+  if (state.selectedInitialIds.has("init_vision")) {
+    notices.push("• อาการตาพร่ามัว: ควรคลิกตรวจสอบทั้ง กรอบที่ 1, กรอบที่ 2 และกรอบที่ 4 ร่วมด้วย");
+  }
+  if (state.selectedInitialIds.has("init_numb")) {
+    notices.push("• อาการชา: ควรคลิกตรวจสอบทั้ง กรอบที่ 1 และกรอบที่ 5 ร่วมด้วย");
+  }
+
+  if (notices.length > 0) {
+    crossBannerEl.innerHTML = `<strong>ข้อสังเกตอาการข้ามกรอบ:</strong><br>${notices.join("<br>")}`;
+    crossBannerEl.classList.remove("hidden");
+  } else {
+    crossBannerEl.classList.add("hidden");
+  }
+}
+
+// เมื่อคลิกเลือกช่องโรคบนวงล้อ
+function selectDiseaseGroup(groupId) {
+  state.activeGroupId = groupId;
+  const group = DISEASE_GROUPS.find((g) => g.id === groupId);
+  if (!group) return;
+
+  document.querySelectorAll(".wheel-slice").forEach((el) => {
+    el.classList.toggle("active-selected", Number(el.getAttribute("data-group-id")) === groupId);
+  });
+
+  document.getElementById("checklist-placeholder").classList.add("hidden");
+  document.getElementById("checklist-content").classList.remove("hidden");
+
+  const banner = document.getElementById("active-disease-banner");
+  banner.style.borderLeftColor = group.color;
+  document.getElementById("active-group-badge").textContent = `กรอบที่ ${group.id}`;
+  document.getElementById("active-disease-title").textContent = group.title;
+  document.getElementById("active-disease-desc").textContent = group.desc;
+
+  renderChecklistItems("basic-symptoms-list", group.basic, false);
+  renderChecklistItems("critical-symptoms-list", group.critical, true);
+
+  const noteBox = document.getElementById("disease-note-box");
+  if (group.note) {
+    noteBox.textContent = group.note;
+    noteBox.classList.remove("hidden");
+  } else {
+    noteBox.classList.add("hidden");
+  }
+}
+
+function renderChecklistItems(containerId, items, isCritical) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = "";
+
+  items.forEach((item) => {
+    const label = document.createElement("label");
+    label.className = "check-row";
+    const isChecked = state.checkedSymptomIds.has(item.id);
+
+    label.innerHTML = `
+      <div class="check-row-left">
+        <input type="checkbox" ${isChecked ? "checked" : ""} />
+        <span>${item.text}</span>
+      </div>
+      <span class="score-tag ${isCritical ? "crit" : ""}">+${item.score} คะแนน</span>
+    `;
+
+    const checkbox = label.querySelector("input");
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        state.checkedSymptomIds.add(item.id);
+      } else {
+        state.checkedSymptomIds.delete(item.id);
+      }
+      updateLiveScoreUI();
+    });
+
+    container.appendChild(label);
+  });
+}
+
+// คำนวณคะแนนรวมและระดับความรุนแรงตามเกณฑ์
+function calculateEvaluation() {
+  let totalScore = 0;
+  const selectedDetails = [];
+  const activeGroups = new Set();
+
+  DISEASE_GROUPS.forEach((group) => {
+    group.basic.forEach((item) => {
+      if (state.checkedSymptomIds.has(item.id)) {
+        totalScore += item.score;
+        selectedDetails.push({ groupTitle: `กรอบที่ ${group.id}`, text: item.text, score: item.score });
+        activeGroups.add(group.id);
+      }
+    });
+    group.critical.forEach((item) => {
+      if (state.checkedSymptomIds.has(item.id)) {
+        totalScore += item.score;
+        selectedDetails.push({ groupTitle: `กรอบที่ ${group.id} (Critical Alert)`, text: item.text, score: item.score });
+        activeGroups.add(group.id);
+      }
+    });
+  });
+
+  let severity = {
+    level: "Green",
+    headline: "0 คะแนน (Green) — ไม่พบอาการเตือนจากรายการ",
+    action: "ให้ความรู้เรื่องการสังเกตอาการและดูแลตนเองตามปกติ",
+    doctorAdvice: "ยังไม่จำเป็นต้องพบแพทย์เร่งด่วน สามารถดูแลตนเองที่บ้านและไปตรวจตามนัดปกติ แต่หากมีอาการผิดปกติเกิดขึ้นใหม่ให้รีบประเมินซ้ำทันที",
+    bgColor: "var(--green-bg)",
+    textColor: "var(--green)",
+    borderColor: "#86efac"
+  };
+
+  if (totalScore >= 5) {
+    severity = {
+      level: "Red",
+      headline: `${totalScore} คะแนน (Red) — มีอาการเตือนรุนแรงหรือหลายอย่างร่วมกัน`,
+      action: "แจ้งพยาบาลทันทีและเข้าสู่ระบบคัดกรองเร่งด่วนตามอาการ",
+      doctorAdvice: "ควรรีบไปโรงพยาบาลหรือแผนกฉุกเฉินทันที (หรือโทร 1669 หากมีอาการซึม หมดสติ ชัก ปากเบี้ยว แขนขาอ่อนแรง หรือหายใจหอบลึก) ห้ามขับรถไปเอง",
+      bgColor: "var(--red-bg)",
+      textColor: "var(--red)",
+      borderColor: "#fca5a5"
+    };
+  } else if (totalScore >= 3) {
+    severity = {
+      level: "Orange",
+      headline: `${totalScore} คะแนน (Orange) — มีอาการเตือนหลายข้อหรือมีอาการวิกฤต`,
+      action: "แจ้งพยาบาลทันที เพื่อประเมินซ้ำและพิจารณาความเร่งด่วน",
+      doctorAdvice: "ควรรีบไปพบแพทย์ที่โรงพยาบาลภายในวันนี้โดยเร็ว เพื่อให้แพทย์และพยาบาลตรวจประเมินสัญญาณชีพและระดับน้ำตาลในเลือดอย่างละเอียด",
+      bgColor: "var(--orange-bg)",
+      textColor: "var(--orange)",
+      borderColor: "#fdba74"
+    };
+  } else if (totalScore >= 1) {
+    severity = {
+      level: "Yellow",
+      headline: `${totalScore} คะแนน (Yellow) — มีอาการเตือนเล็กน้อย`,
+      action: "แจ้งพยาบาล OPD เพื่อประเมินเพิ่มเติม",
+      doctorAdvice: "ควรติดต่อคลินิกเบาหวานหรือแผนกผู้ป่วยนอก (OPD) เพื่อขอคำปรึกษาและประเมินอาการเพิ่มเติม ไม่ควรปล่อยทิ้งไว้จนอาการลุกลาม",
+      bgColor: "var(--yellow-bg)",
+      textColor: "var(--yellow)",
+      borderColor: "#fde047"
+    };
+  }
+
+  return { totalScore, severity, selectedDetails, activeGroups };
+}
+
+function updateLiveScoreUI() {
+  const { totalScore, severity } = calculateEvaluation();
+
+  document.getElementById("top-score-value").textContent = `${totalScore} คะแนน`;
+  const topBadge = document.getElementById("top-level-badge");
+  topBadge.textContent = severity.level;
+  topBadge.style.background = severity.bgColor;
+  topBadge.style.color = severity.textColor;
+
+  document.getElementById("hub-score").textContent = totalScore;
+  const hubLevel = document.getElementById("hub-level");
+  hubLevel.textContent = severity.level;
+  hubLevel.style.color = severity.textColor;
+}
+
+// แสดงผลหน้าสรุปขั้นตอนที่ 3
+function renderFinalSummary() {
+  const { totalScore, severity, selectedDetails, activeGroups } = calculateEvaluation();
+
+  const hero = document.getElementById("final-severity-card");
+  hero.style.background = severity.bgColor;
+  hero.style.borderColor = severity.borderColor;
+
+  document.getElementById("final-score-num").textContent = totalScore;
+  const pill = document.getElementById("final-level-pill");
+  pill.textContent = severity.level;
+  pill.style.color = severity.textColor;
+
+  document.getElementById("final-level-headline").textContent = severity.headline;
+  document.getElementById("final-level-action").textContent = `การดำเนินการ: ${severity.action}`;
+
+  document.querySelectorAll(".scale-item").forEach((el) => {
+    el.classList.toggle("current", el.getAttribute("data-level") === severity.level);
+  });
+
+  // คำแนะนำ 3 ด้าน
+  document.getElementById("advice-doctor").textContent = severity.doctorAdvice;
+
+  const targetGroupList = activeGroups.size > 0
+    ? Array.from(activeGroups).map((id) => DISEASE_GROUPS.find((g) => g.id === id))
+    : [DISEASE_GROUPS.find((g) => g.id === (state.activeGroupId || 2))];
+
+  const immediateTexts = targetGroupList.map((g) => `• [${g.shortName}] ${g.immediateCare}`);
+  const longTermTexts = targetGroupList.map((g) => `• [${g.shortName}] ${g.longTermCare}`);
+
+  document.getElementById("advice-immediate").innerHTML = immediateTexts.join("<br><br>");
+  document.getElementById("advice-longterm").innerHTML = longTermTexts.join("<br><br>");
+
+  const summaryList = document.getElementById("selected-summary-list");
+  summaryList.innerHTML = "";
+  if (selectedDetails.length === 0) {
+    summaryList.innerHTML = "<li>ไม่พบอาการผิดปกติจากรายการประเมิน (0 คะแนน)</li>";
+  } else {
+    selectedDetails.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = `${item.groupTitle}: ${item.text} (+${item.score} คะแนน)`;
+      summaryList.appendChild(li);
+    });
+  }
+
+  switchStep(3);
+}
+
+function switchStep(stepNumber) {
+  [step1El, step2El, step3El].forEach((el, idx) => {
+    el.classList.toggle("active", idx + 1 === stepNumber);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetAll() {
+  state.selectedInitialIds.clear();
+  state.checkedSymptomIds.clear();
+  state.matchedGroupIds.clear();
+  state.activeGroupId = null;
+  state.currentRotation = 0;
+
+  wheelRotatorEl.style.transform = "rotate(0deg)";
+  renderInitialSymptoms();
+  updateLiveScoreUI();
+  switchStep(1);
+}
+
+function bindEvents() {
+  document.getElementById("spin-wheel-btn").addEventListener("click", evaluateAndSpinWheel);
+  document.getElementById("no-symptom-btn").addEventListener("click", () => {
+    state.selectedInitialIds.clear();
+    state.checkedSymptomIds.clear();
+    updateLiveScoreUI();
+    renderFinalSummary();
+  });
+  document.getElementById("back-to-step1-btn").addEventListener("click", () => switchStep(1));
+  document.getElementById("go-summary-btn").addEventListener("click", renderFinalSummary);
+  document.getElementById("back-to-wheel-btn").addEventListener("click", () => switchStep(2));
+  document.getElementById("reset-all-btn").addEventListener("click", resetAll);
+  document.getElementById("restart-btn").addEventListener("click", resetAll);
+}
+
+initApp();
+
+```
+
+---
+
+### สิ่งที่ระบบนี้ทำงานให้ครบตามที่ออกแบบไว้
+
+* **หน้าแรก (ขั้นตอนที่ 1):** เลือกอาการเด่นของวันนี้ได้หลายข้อ หรือกด "ไม่มีอาการผิดปกติเลย" เพื่อข้ามไปดูคำแนะนำการดูแลตนเองได้ทันที
+* **วงล้อหมุนและแยกสี (ขั้นตอนที่ 2):** เมื่อกดประเมิน วงล้อ 5 ช่องจะหมุนไปหยุดตรงกลุ่มโรคหลัก ช่องที่เข้าข่าย (รวมถึงอาการร่วมข้ามกรอบอย่าง **ตาพร่ามัว** และ **อาการชา**) จะสว่างเด่นชัด ส่วนช่องอื่นจะปรับเป็นสีจางลง
+* **ประเมินอาการเพิ่มเติมและสรุปผล 3 ระยะ (ขั้นตอนที่ 3):** ติ๊กเพิ่มได้ทั้งอาการทั่วไป (+1) และ Critical Alert (+2 / +3) พร้อมคำนวณเกณฑ์ **Green / Yellow / Orange / Red** และแยกคำแนะนำเป็น **การตัดสินใจพบแพทย์**, **การดูแลเบื้องต้นเฉพาะหน้า** และ **คำแนะนำระยะยาว** ให้ครบถ้วนครับ
